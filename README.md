@@ -50,7 +50,7 @@ Safety checks on every deploy:
 - It writes `/version.json` with the commit, then reads it back from the server. If it doesn't match, the run fails, so a green run means the site was really updated.
 - It only adds and overwrites files. Old script bundles are deleted only inside the site's own `assets/` folder.
 
-**New versions side by side (`fixitv2`, …):** create the folder in IONOS, point a subdomain at it, and either create an SFTP user for that folder (and update the `SFTP_*` secrets) or, with an SFTP user that can see both folders, set `SFTP_REMOTE_DIR` to `fixitv2`.
+**Versions are themes, not releases.** All updates go to `fixitv1` until the owner explicitly decides to switch to another theme folder. Nothing switches automatically. To set up another theme (`fixitv2`, …): create the folder in IONOS, point a subdomain at it, and either create an SFTP user for that folder (and update the `SFTP_*` secrets) or, with an SFTP user that can see both folders, set `SFTP_REMOTE_DIR` to `fixitv2`.
 
 ## Before a real launch
 
