@@ -66,7 +66,7 @@ jobs:
 
           # Safety: only deploy into a folder that is empty or already holds a FixIt build,
           # so another site (e.g. the webspace root with other sites' folders) is never touched.
-          ALLOWED=$(ls -1A dist; echo version.json; echo fixitv1)
+          ALLOWED=$(ls -1A dist; echo version.json; echo fixit; echo fixitv1)
           EXISTING=$(lftp -c "$SET; $OPEN; cls -1 \"$REMOTE_DIR/\"" 2>/dev/null | sed 's#/$##; s#^.*/##' || true)
           echo "Current contents of ${REMOTE_DIR}/:"; echo "$EXISTING" | sed 's/^/  /'
           UNKNOWN=$(grep -vxF -f <(echo "$ALLOWED") <<<"$EXISTING" | grep -v -e '^$' -e '^\.' || true)
@@ -79,11 +79,15 @@ jobs:
           printf '{"commit":"%s","deployedAt":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > dist/version.json
 
           CLEANUP=""
-          # One-off: an earlier deploy created a nested copy at fixitv1/ inside the site folder. Remove it only if it is ours.
-          if grep -qx fixitv1 <<<"$EXISTING" && lftp -c "$SET; $OPEN; cat \"$REMOTE_DIR/fixitv1/version.json\"" 2>/dev/null | grep -q '"commit"'; then
-            CLEANUP="rm -r -f \"$REMOTE_DIR/fixitv1\""
-            echo "Removing the stray nested copy at ${REMOTE_DIR}/fixitv1/"
-          fi
+          # One-off: earlier deploys left nested copies at fixit/ and fixitv1/ inside the site folder.
+          # Remove one only if it is a FixIt build (its index.html is FixIt's page).
+          for STRAY in fixit fixitv1; do
+            if grep -qx "$STRAY" <<<"$EXISTING" && lftp -c "$SET; $OPEN; cat \"$REMOTE_DIR/$STRAY/index.html\"" 2>/dev/null | grep -q '<title>FixIt'; then
+              CLEANUP="$CLEANUP
+          rm -r -f \"$REMOTE_DIR/$STRAY\""
+              echo "Removing the stray nested copy at ${REMOTE_DIR}/${STRAY}/"
+            fi
+          done
 
           echo "Uploading dist/ to ${REMOTE_DIR}/"
           cat > "$RUNNER_TEMP/upload.lftp" <<LFTP
