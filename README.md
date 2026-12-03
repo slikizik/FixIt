@@ -32,16 +32,19 @@ Sample data lives in `src/data/`. Demo state (jobs, bookings, likes and so on) i
 
 ## Deploying to IONOS (auto-deploy from GitHub)
 
-Use **IONOS Deploy Now**, which redeploys every time you push to GitHub:
+The site deploys to IONOS Standard Webhosting over SFTP using GitHub Actions (`.github/workflows/deploy.yml`). Every push to `main` builds the site and uploads `dist/` to the webspace. You can also run it by hand: **Actions → Deploy to IONOS → Run workflow**.
 
-1. Push this project to a GitHub repository.
-2. In IONOS, open **Deploy Now** and choose **Connect a GitHub repository**. Authorise GitHub and pick this repo.
-3. When asked for build settings, use:
-   - Framework: **Vite / Static site**
-   - Build command: `npm ci && npm run build`
-   - Publish directory: `dist`
-4. Deploy Now commits a workflow under `.github/workflows/`. Keep it. From then on, **every push to `main` rebuilds and publishes the site**.
-5. Optional: connect your domain (for example `fixit.co.bw`) under the project's **Domains** settings.
+Setup, in the repo under **Settings → Secrets and variables → Actions**:
+
+| Name | Type | Value |
+|---|---|---|
+| `SFTP_HOST` | Secret | IONOS SFTP server, e.g. `access-5012345678.webspace-host.com` |
+| `SFTP_USER` | Secret | SFTP username from IONOS (Hosting → SFTP & SSH) |
+| `SFTP_PASSWORD` | Secret | That SFTP user's password |
+| `SFTP_REMOTE_DIR` | Variable (optional) | Webspace folder your domain points to. Defaults to `/` |
+| `SFTP_PORT` | Variable (optional) | Defaults to `22` |
+
+The upload only adds and overwrites files. It never deletes anything outside the site's own `assets/` folder, where old script bundles are cleaned up.
 
 ## Before a real launch
 
