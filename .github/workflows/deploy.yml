@@ -1,76 +1,34 @@
-# Builds the FixIt site and uploads it to IONOS webspace over SFTP
-# on every push to main (or when run manually from the Actions tab).
-#
-# Required repository secrets: SFTP_HOST, SFTP_USER, SFTP_PASSWORD
-# Optional repository variables (Settings > Secrets and variables > Actions > Variables):
-#   SFTP_REMOTE_DIR  webspace folder the FixIt domain/subdomain points to (default: /fixit)
-#   SFTP_PORT        SFTP port (default: 22)
-
 name: Deploy to IONOS
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
-
-concurrency:
-  group: deploy-ionos
-  cancel-in-progress: false
+    branches:
+      - main
 
 jobs:
-  deploy:
+  build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     steps:
-      - name: Check out code
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
+          node-version: '22'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build site
-        run: npm run build
-
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-
-      - name: Upload to IONOS via SFTP
-        env:
-          SFTP_HOST: ${{ secrets.SFTP_HOST }}
-          SFTP_USER: ${{ secrets.SFTP_USER }}
-          LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
-          SFTP_PORT: ${{ vars.SFTP_PORT || '22' }}
-          REMOTE_DIR: ${{ vars.SFTP_REMOTE_DIR || '/fixit' }}
+      - name: Install and Build
         run: |
-          if [ -z "$SFTP_HOST" ] || [ -z "$SFTP_USER" ] || [ -z "$LFTP_PASSWORD" ]; then
-            echo "::error::Missing SFTP_HOST, SFTP_USER or SFTP_PASSWORD repository secret"
-            exit 1
-          fi
-          # Accept a host given with or without a sftp:// prefix
-          HOST="${SFTP_HOST#sftp://}"
-          REMOTE_DIR="${REMOTE_DIR%/}"
-          # Safety: never deploy into the webspace root, where other sites' folders live
-          case "$REMOTE_DIR" in ""|"."|"./"|"/"|"~")
-            echo "::error::SFTP_REMOTE_DIR must be a dedicated folder such as /fixit, not the webspace root"
-            exit 1;;
-          esac
-          echo "Uploading dist/ to ${REMOTE_DIR} on the webspace"
-          lftp --env-password -u "$SFTP_USER" -p "$SFTP_PORT" "sftp://$HOST" <<LFTP
-          set sftp:auto-confirm yes
-          set net:max-retries 3
-          set net:timeout 30
-          set net:reconnect-interval-base 5
-          mkdir -p -f "$REMOTE_DIR"
-          # 1) Upload/overwrite the new build. Nothing else on the webspace is deleted.
-          mirror --reverse --verbose --parallel=4 dist/ "$REMOTE_DIR/"
-          # 2) Remove old hashed JS/CSS bundles, only inside the site's own assets/ folder.
-          mirror --reverse --delete --verbose dist/assets/ "$REMOTE_DIR/assets/"
-          bye
-          LFTP
-          echo "Deployed commit ${GITHUB_SHA::7}"
+          npm ci
+          npm run build
+
+      - name: Deploy via SFTP
+        uses: wlixcc/SFTP-Deploy-Action@v1.2.4
+        with:
+          server: ${{ secrets.SFTP_HOST }}
+          username: ${{ secrets.SFTP_USER }}
+          password: ${{ secrets.SFTP_PASSWORD }}
+          port: 22
+          local_path: './dist/*'
+          remote_path: './'
+          sftp_only: true
