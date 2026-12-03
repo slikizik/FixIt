@@ -3,7 +3,8 @@
 #
 # Required repository secrets: SFTP_HOST, SFTP_USER, SFTP_PASSWORD
 # Optional repository variables (Settings > Secrets and variables > Actions > Variables):
-#   SFTP_REMOTE_DIR  webspace folder the FixIt domain/subdomain points to (default: /fixit)
+#   SFTP_REMOTE_DIR  webspace folder the FixIt subdomain points to (default: fixitv1).
+#                    Change it (e.g. to fixitv2) to deploy a new version side by side.
 #   SFTP_PORT        SFTP port (default: 22)
 
 name: Deploy to IONOS
@@ -46,7 +47,7 @@ jobs:
           SFTP_USER: ${{ secrets.SFTP_USER }}
           LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
           SFTP_PORT: ${{ vars.SFTP_PORT || '22' }}
-          REMOTE_DIR: ${{ vars.SFTP_REMOTE_DIR || '/fixit' }}
+          REMOTE_DIR: ${{ vars.SFTP_REMOTE_DIR || 'fixitv1' }}
         run: |
           if [ -z "$SFTP_HOST" ] || [ -z "$SFTP_USER" ] || [ -z "$LFTP_PASSWORD" ]; then
             echo "::error::Missing SFTP_HOST, SFTP_USER or SFTP_PASSWORD repository secret"
@@ -54,23 +55,41 @@ jobs:
           fi
           # Accept a host given with or without a sftp:// prefix
           HOST="${SFTP_HOST#sftp://}"
+          # Paths are relative to the SFTP login folder (the webspace root);
+          # IONOS does not allow absolute paths like /fixitv1.
+          REMOTE_DIR="${REMOTE_DIR#/}"
+          REMOTE_DIR="${REMOTE_DIR#./}"
           REMOTE_DIR="${REMOTE_DIR%/}"
           # Safety: never deploy into the webspace root, where other sites' folders live
-          case "$REMOTE_DIR" in ""|"."|"./"|"/"|"~")
-            echo "::error::SFTP_REMOTE_DIR must be a dedicated folder such as /fixit, not the webspace root"
+          case "$REMOTE_DIR" in ""|"."|"~")
+            echo "::error::SFTP_REMOTE_DIR must be a dedicated folder such as fixitv1, not the webspace root"
             exit 1;;
           esac
-          echo "Uploading dist/ to ${REMOTE_DIR} on the webspace"
-          lftp --env-password -u "$SFTP_USER" -p "$SFTP_PORT" "sftp://$HOST" <<LFTP
+          # Stamp the build so the live site shows which commit it is running
+          printf '{"commit":"%s","deployedAt":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > dist/version.json
+          echo "Uploading dist/ to ${REMOTE_DIR}/ on the webspace"
+          OPEN="open -u \"$SFTP_USER\" --env-password -p $SFTP_PORT sftp://$HOST"
+          cat > "$RUNNER_TEMP/upload.lftp" <<LFTP
+          set cmd:fail-exit yes
           set sftp:auto-confirm yes
           set net:max-retries 3
           set net:timeout 30
           set net:reconnect-interval-base 5
+          $OPEN
           mkdir -p -f "$REMOTE_DIR"
           # 1) Upload/overwrite the new build. Nothing else on the webspace is deleted.
-          mirror --reverse --verbose --parallel=4 dist/ "$REMOTE_DIR/"
+          mirror --reverse --no-perms --verbose --parallel=4 dist/ "$REMOTE_DIR/"
           # 2) Remove old hashed JS/CSS bundles, only inside the site's own assets/ folder.
-          mirror --reverse --delete --verbose dist/assets/ "$REMOTE_DIR/assets/"
+          mirror --reverse --no-perms --delete --verbose dist/assets/ "$REMOTE_DIR/assets/"
           bye
           LFTP
+          lftp -f "$RUNNER_TEMP/upload.lftp" || true
+          # lftp does not always report failed uploads, so read back version.json to prove this commit landed.
+          LIVE=$(lftp -c "set sftp:auto-confirm yes; set net:max-retries 2; $OPEN; cat \"$REMOTE_DIR/version.json\"" 2>&1 || true)
+          rm -f "$RUNNER_TEMP/upload.lftp"
+          case "$LIVE" in *"$GITHUB_SHA"*) ;; *)
+            echo "::error::Upload to ${REMOTE_DIR}/ failed: the server does not have this commit's version.json"
+            echo "$LIVE" | tail -5
+            exit 1;;
+          esac
           echo "Deployed commit ${GITHUB_SHA::7}"

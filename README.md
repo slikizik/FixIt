@@ -41,10 +41,10 @@ Setup, in the repo under **Settings → Secrets and variables → Actions**:
 | `SFTP_HOST` | Secret | IONOS SFTP server, e.g. `access-5012345678.webspace-host.com` |
 | `SFTP_USER` | Secret | SFTP username from IONOS (Hosting → SFTP & SSH) |
 | `SFTP_PASSWORD` | Secret | That SFTP user's password |
-| `SFTP_REMOTE_DIR` | Variable (optional) | Webspace folder the FixIt domain/subdomain points to. Defaults to `/fixit`. The webspace root is refused for safety |
+| `SFTP_REMOTE_DIR` | Variable (optional) | Webspace folder the FixIt subdomain points to, relative to the webspace root. Defaults to `fixitv1`. Set it to `fixitv2` and so on to deploy a new version side by side. The webspace root itself is refused for safety |
 | `SFTP_PORT` | Variable (optional) | Defaults to `22` |
 
-The upload only adds and overwrites files. It never deletes anything outside the site's own `assets/` folder, where old script bundles are cleaned up.
+Each deploy writes `/version.json` with the commit it came from. The upload only adds and overwrites files. It never deletes anything outside the site's own `assets/` folder, where old script bundles are cleaned up.
 
 ## Before a real launch
 
