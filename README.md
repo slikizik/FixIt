@@ -41,10 +41,16 @@ Setup, in the repo under **Settings → Secrets and variables → Actions**:
 | `SFTP_HOST` | Secret | IONOS SFTP server, e.g. `access-5012345678.webspace-host.com` |
 | `SFTP_USER` | Secret | SFTP username from IONOS (Hosting → SFTP & SSH) |
 | `SFTP_PASSWORD` | Secret | That SFTP user's password |
-| `SFTP_REMOTE_DIR` | Variable (optional) | Webspace folder the FixIt subdomain points to, relative to the webspace root. Defaults to `fixitv1`. Set it to `fixitv2` and so on to deploy a new version side by side. The webspace root itself is refused for safety |
+| `SFTP_REMOTE_DIR` | Variable (optional) | Folder to deploy into, relative to the SFTP user's login folder. Defaults to `.`, the login folder itself (the FixIt SFTP user logs straight into `fixitv1`) |
 | `SFTP_PORT` | Variable (optional) | Defaults to `22` |
 
-Each deploy writes `/version.json` with the commit it came from. The upload only adds and overwrites files. It never deletes anything outside the site's own `assets/` folder, where old script bundles are cleaned up.
+Safety checks on every deploy:
+
+- It only deploys into a folder that is empty or already holds a FixIt build. A folder with anything else in it (for example the webspace root with other sites' folders) is refused, and the run fails.
+- It writes `/version.json` with the commit, then reads it back from the server. If it doesn't match, the run fails, so a green run means the site was really updated.
+- It only adds and overwrites files. Old script bundles are deleted only inside the site's own `assets/` folder.
+
+**New versions side by side (`fixitv2`, …):** create the folder in IONOS, point a subdomain at it, and either create an SFTP user for that folder (and update the `SFTP_*` secrets) or, with an SFTP user that can see both folders, set `SFTP_REMOTE_DIR` to `fixitv2`.
 
 ## Before a real launch
 
