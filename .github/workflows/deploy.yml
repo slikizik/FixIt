@@ -3,7 +3,7 @@
 #
 # Required repository secrets: SFTP_HOST, SFTP_USER, SFTP_PASSWORD
 # Optional repository variables (Settings > Secrets and variables > Actions > Variables):
-#   SFTP_REMOTE_DIR  folder your domain points to on the webspace (default: /)
+#   SFTP_REMOTE_DIR  webspace folder the FixIt domain/subdomain points to (default: /fixit)
 #   SFTP_PORT        SFTP port (default: 22)
 
 name: Deploy to IONOS
@@ -46,7 +46,7 @@ jobs:
           SFTP_USER: ${{ secrets.SFTP_USER }}
           LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
           SFTP_PORT: ${{ vars.SFTP_PORT || '22' }}
-          REMOTE_DIR: ${{ vars.SFTP_REMOTE_DIR || '/' }}
+          REMOTE_DIR: ${{ vars.SFTP_REMOTE_DIR || '/fixit' }}
         run: |
           if [ -z "$SFTP_HOST" ] || [ -z "$SFTP_USER" ] || [ -z "$LFTP_PASSWORD" ]; then
             echo "::error::Missing SFTP_HOST, SFTP_USER or SFTP_PASSWORD repository secret"
@@ -55,7 +55,11 @@ jobs:
           # Accept a host given with or without a sftp:// prefix
           HOST="${SFTP_HOST#sftp://}"
           REMOTE_DIR="${REMOTE_DIR%/}"
-          [ -z "$REMOTE_DIR" ] && REMOTE_DIR="."
+          # Safety: never deploy into the webspace root, where other sites' folders live
+          case "$REMOTE_DIR" in ""|"."|"./"|"/"|"~")
+            echo "::error::SFTP_REMOTE_DIR must be a dedicated folder such as /fixit, not the webspace root"
+            exit 1;;
+          esac
           echo "Uploading dist/ to ${REMOTE_DIR} on the webspace"
           lftp --env-password -u "$SFTP_USER" -p "$SFTP_PORT" "sftp://$HOST" <<LFTP
           set sftp:auto-confirm yes

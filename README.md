@@ -41,7 +41,7 @@ Setup, in the repo under **Settings → Secrets and variables → Actions**:
 | `SFTP_HOST` | Secret | IONOS SFTP server, e.g. `access-5012345678.webspace-host.com` |
 | `SFTP_USER` | Secret | SFTP username from IONOS (Hosting → SFTP & SSH) |
 | `SFTP_PASSWORD` | Secret | That SFTP user's password |
-| `SFTP_REMOTE_DIR` | Variable (optional) | Webspace folder your domain points to. Defaults to `/` |
+| `SFTP_REMOTE_DIR` | Variable (optional) | Webspace folder the FixIt domain/subdomain points to. Defaults to `/fixit`. The webspace root is refused for safety |
 | `SFTP_PORT` | Variable (optional) | Defaults to `22` |
 
 The upload only adds and overwrites files. It never deletes anything outside the site's own `assets/` folder, where old script bundles are cleaned up.
