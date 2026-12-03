@@ -64,10 +64,10 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$FIXIT_KEYSTORE_PASSWORD" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fixit.jks"
             export FIXIT_KEYSTORE_FILE="$RUNNER_TEMP/fixit.jks"
-            echo "SIGNING=release" >> "$GITHUB_ENV"
+            SIGNING=release
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets are not set, so this APK is signed with a temporary key. Add them so updates install over each other."
-            echo "SIGNING=temporary" >> "$GITHUB_ENV"
+            SIGNING=temporary
           fi
           cd android
           chmod +x gradlew
