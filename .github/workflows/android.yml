@@ -1,0 +1,119 @@
+# Builds the FixIt Android app (APK) and publishes it on the website at
+# /downloads/FixIt.apk, where the "Get the app" page (/app) links to it.
+#
+# The app opens the live website, so ordinary website changes do NOT need a new APK.
+# This only runs when the app shell itself changes (icon, name, permissions, plugins),
+# or when started by hand: Actions > Build Android app > Run workflow.
+#
+# Signing (repository secrets):
+#   ANDROID_KEYSTORE_BASE64    the release keystore, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD  its password
+# Without them the APK is signed with a temporary key and a warning is shown.
+# Every update must be signed with the same key to install over the previous version.
+
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'mobile/**'
+      - 'assets/**'
+      - 'capacitor.config.ts'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync Capacitor project
+        run: npx cap sync android
+
+      - name: Build signed APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIXIT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FIXIT_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$FIXIT_KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fixit.jks"
+            export FIXIT_KEYSTORE_FILE="$RUNNER_TEMP/fixit.jks"
+            echo "SIGNING=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD secrets are not set, so this APK is signed with a temporary key. Add them so updates install over each other."
+            echo "SIGNING=temporary" >> "$GITHUB_ENV"
+          fi
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../FixIt.apk
+          rm -f "$RUNNER_TEMP/fixit.jks"
+          cd ..
+          SIZE=$(stat -c %s FixIt.apk)
+          printf '{"versionName":"1.0.%s","versionCode":%s,"sizeBytes":%s,"builtAt":"%s","commit":"%s","signing":"%s"}\n' \
+            "$FIXIT_VERSION_CODE" "$FIXIT_VERSION_CODE" "$SIZE" "$(date -u +%FT%TZ)" "$GITHUB_SHA" "$SIGNING" > android.json
+          cat android.json
+
+      - name: Keep a copy with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: FixIt-android-${{ github.run_number }}
+          path: |
+            FixIt.apk
+            android.json
+
+      - name: Publish to the website (downloads/FixIt.apk)
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_USER: ${{ secrets.SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          SFTP_PORT: ${{ vars.SFTP_PORT || '22' }}
+          REMOTE_DIR: ${{ vars.SFTP_REMOTE_DIR || '.' }}
+        run: |
+          if [ -z "$SFTP_HOST" ] || [ -z "$SFTP_USER" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "::error::Missing SFTP_HOST, SFTP_USER or SFTP_PASSWORD repository secret"
+            exit 1
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null
+          HOST="${SFTP_HOST#sftp://}"
+          REMOTE_DIR="${REMOTE_DIR#/}"
+          REMOTE_DIR="${REMOTE_DIR%/}"
+          REMOTE_DIR="${REMOTE_DIR:-.}"
+          D="$REMOTE_DIR/downloads"
+          OPEN="open -u \"$SFTP_USER\" --env-password -p $SFTP_PORT sftp://$HOST"
+          SET="set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 60; set net:reconnect-interval-base 5"
+          # Upload under a temporary name, then swap, so nobody downloads a half-uploaded file
+          lftp -c "$SET; set cmd:fail-exit yes; $OPEN; mkdir -p -f \"$D\"; put FixIt.apk -o \"$D/FixIt.apk.part\"; rm -f \"$D/FixIt.apk\"; mv \"$D/FixIt.apk.part\" \"$D/FixIt.apk\"; put android.json -o \"$D/android.json\"" || true
+          LIVE=$(lftp -c "$SET; $OPEN; cat \"$D/android.json\"" 2>&1 || true)
+          case "$LIVE" in *"$GITHUB_SHA"*) ;; *)
+            echo "::error::Publishing the APK failed: the server does not have this build's android.json"
+            echo "$LIVE" | tail -5
+            exit 1;;
+          esac
+          echo "Published FixIt.apk ($(cat android.json))"

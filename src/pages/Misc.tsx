@@ -79,6 +79,7 @@ export function Profile() {
             { to: '/messages', icon: Bell, l: 'Messages' },
             { to: '/how-it-works', icon: ShieldCheck, l: 'How SafePay works' },
             { to: '/become-a-pro', icon: Award, l: 'Become a pro' },
+            { to: '/app', icon: Smartphone, l: 'Get the FixIt app' },
             { to: '/credits', icon: Camera, l: 'Photo credits' },
           ].map(({ to, icon: Icon, l }) => (
             <Link key={to} to={to} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 text-sm font-semibold hover:bg-slate-50">

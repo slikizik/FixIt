@@ -52,8 +52,18 @@ Safety checks on every deploy:
 
 **Versions are themes, not releases.** All updates go to `fixitv1` until the owner explicitly decides to switch to another theme folder. Nothing switches automatically. To set up another theme (`fixitv2`, …): create the folder in IONOS, point a subdomain at it, and either create an SFTP user for that folder (and update the `SFTP_*` secrets) or, with an SFTP user that can see both folders, set `SFTP_REMOTE_DIR` to `fixitv2`.
 
+## Mobile apps
+
+Users get both apps from the **Get the app** page at `/app`. It detects the device, and on a computer it shows a QR code.
+
+**Android.** A native app built with Capacitor (`android/`, `capacitor.config.ts`). It opens the live website, so every website deploy shows up in the app straight away with nothing to reinstall. With no internet it shows `mobile/www/offline.html`. `.github/workflows/android.yml` builds a signed APK and publishes it to `/downloads/FixIt.apk`. That workflow only runs when the app shell changes (icon, name, permissions, plugins), or by hand from the Actions tab. Signing uses the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. **Keep a safe copy of the keystore.** Updates install over an existing app only if they are signed with the same key.
+
+**iPhone and iPad.** Installed from Safari with **Share → Add to Home Screen**. It opens full screen with the FixIt icon and needs no App Store or Apple account. A file-based iPhone app (.ipa) can't be installed outside the App Store without Apple's signing. TestFlight or the App Store needs an Apple Developer account (US$99/year) and a Mac build, and the Capacitor project can add iOS when that time comes.
+
+Icons and splash screens are generated from `assets/` with `npx @capacitor/assets generate --android`.
+
 ## Before a real launch
 
 - Replace the sample photos (Openverse CC images and randomuser.me portraits) with real, consented photos. The credits are listed at `/credits`.
 - Add a backend for accounts, jobs, chat and payments, and a payment provider that works in Botswana (for example DPO Pay, or Orange Money / MyZaka merchant APIs).
-- Mobile apps: the plan is to wrap this codebase with Capacitor to build the Android and iOS apps.
+- Mobile apps: publish to Google Play and the App Store. Bundle the web build inside the app instead of loading the live site (Apple requires more than a website wrapper), and add push notifications.

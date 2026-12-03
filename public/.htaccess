@@ -14,3 +14,14 @@
   ExpiresByType text/css "access plus 1 year"
   ExpiresByType application/javascript "access plus 1 year"
 </IfModule>
+
+# Android app download
+AddType application/vnd.android.package-archive .apk
+<IfModule mod_headers.c>
+  <FilesMatch "^(sw\.js|version\.json|android\.json|FixIt\.apk|index\.html)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.apk$">
+    Header set Content-Disposition "attachment; filename=FixIt.apk"
+  </FilesMatch>
+</IfModule>

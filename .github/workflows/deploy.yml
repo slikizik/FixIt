@@ -66,7 +66,7 @@ jobs:
 
           # Safety: only deploy into a folder that is empty or already holds a FixIt build,
           # so another site (e.g. the webspace root with other sites' folders) is never touched.
-          ALLOWED=$(ls -1A dist; echo version.json; echo fixit; echo fixitv1)
+          ALLOWED=$(ls -1A dist; echo version.json; echo downloads; echo fixit; echo fixitv1)
           EXISTING=$(lftp -c "$SET; $OPEN; cls -1 \"$REMOTE_DIR/\"" 2>/dev/null | sed 's#/$##; s#^.*/##' || true)
           echo "Current contents of ${REMOTE_DIR}/:"; echo "$EXISTING" | sed 's/^/  /'
           UNKNOWN=$(grep -vxF -f <(echo "$ALLOWED") <<<"$EXISTING" | grep -v -e '^$' -e '^\.' || true)

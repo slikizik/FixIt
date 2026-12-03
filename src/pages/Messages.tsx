@@ -151,7 +151,7 @@ export default function Messages() {
   }, [proId, target, nav])
 
   return (
-    <div className={`mx-auto max-w-6xl md:p-4 ${target ? 'h-[calc(100dvh-113px)] sm:h-[calc(100dvh-64px)]' : 'h-[calc(100dvh-185px)] sm:h-[calc(100dvh-136px)] lg:h-[calc(100dvh-64px)]'}`}>
+    <div className={`mx-auto max-w-6xl md:p-4 ${target ? 'h-[calc(100dvh-113px-env(safe-area-inset-top))] sm:h-[calc(100dvh-64px-env(safe-area-inset-top))]' : 'h-[calc(100dvh-185px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:h-[calc(100dvh-136px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-64px-env(safe-area-inset-top))]'}`}>
       <div className="grid h-full overflow-hidden bg-white md:grid-cols-[340px_1fr] md:rounded-3xl md:border md:border-line">
         <div className={`border-r border-line ${target ? 'hidden md:block' : ''}`}>
           <ConversationList activeProId={target} />

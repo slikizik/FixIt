@@ -18,6 +18,7 @@ const Profile = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Prof
 const BecomePro = lazy(() => import('./pages/Misc').then((m) => ({ default: m.BecomePro })))
 const HowItWorks = lazy(() => import('./pages/Misc').then((m) => ({ default: m.HowItWorks })))
 const Credits = lazy(() => import('./pages/Misc').then((m) => ({ default: m.Credits })))
+const GetApp = lazy(() => import('./pages/GetApp'))
 const NotFound = lazy(() => import('./pages/Misc').then((m) => ({ default: m.NotFound })))
 
 const Loading = () => (
@@ -49,6 +50,7 @@ export default function App() {
               <Route path="become-a-pro" element={<BecomePro />} />
               <Route path="how-it-works" element={<HowItWorks />} />
               <Route path="credits" element={<Credits />} />
+              <Route path="app" element={<GetApp />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
